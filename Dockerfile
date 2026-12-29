@@ -1,27 +1,14 @@
 
-trigger:
-- main
+FROM python:3.12-slim
 
-pool:
-  vmImage: ubuntu-latest
+WORKDIR /app
 
-steps:
-- checkout: self
-  displayName: 'Checkout source code'
+COPY requirements.txt .
 
-- script: |
-    echo "Welcome to Azure DevOps CI Pipeline"
-    echo "Checking project files..."
-    ls -la
-  displayName: 'List project files'
+RUN pip install --no-cache-dir -r requirements.txt
 
-- script: |
-    echo "Building Docker image..."
-    docker build -t azure-devops-flask:$(Build.BuildId) .
-  displayName: 'Build Docker image'
+COPY app.py .
 
-- script: |
-    echo "Verifying Docker image..."
-    docker images
-    docker image inspect azure-devops-flask:$(Build.BuildId)
-  displayName: 'Verify Docker image'
+EXPOSE 5000
+
+CMD ["python", "app.py"]
