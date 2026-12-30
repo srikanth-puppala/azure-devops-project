@@ -5,23 +5,39 @@ trigger:
 pool:
   vmImage: ubuntu-latest
 
+variables:
+  imageName: 'azure-devops-flask'
+  registryName: 'srikanthdevopsacr2026.azurecr.io'
+
 steps:
 - checkout: self
   displayName: 'Checkout source code'
 
 - script: |
-    echo "Welcome to Azure DevOps CI Pipeline"
     echo "Checking project files..."
     ls -la
   displayName: 'List project files'
 
-- script: |
-    echo "Building Docker image..."
-    docker build -t azure-devops-flask:$(Build.BuildId) .
-  displayName: 'Build Docker image'
+- task: AzureCLI@2
+  displayName: 'Build and push Docker image to ACR'
+  inputs:
+    azureSubscription: 'sc-azure-acr-devops'
+    scriptType: bash
+    scriptLocation: inlineScript
+    inlineScript: |
+      IMAGE_TAG=$(Build.BuildId)
+      FULL_IMAGE="$(registryName)/$(imageName):${IMAGE_TAG}"
 
-- script: |
-    echo "Verifying Docker image..."
-    docker images
-    docker image inspect azure-devops-flask:$(Build.BuildId)
-  displayName: 'Verify Docker image'
+      echo "Building Docker image..."
+      docker build -t "$FULL_IMAGE" .
+
+      echo "Logging in to Azure Container Registry..."
+      az acr login --name srikanthdevopsacr2026
+
+      echo "Pushing Docker image..."
+      docker push "$FULL_IMAGE"
+
+      echo "Verifying pushed image..."
+      az acr repository show \
+        --name srikanthdevopsacr2026 \
+        --image "$(imageName):${IMAGE_TAG}"
