@@ -18,6 +18,7 @@ steps:
     ls -la
   displayName: 'List project files'
 
+# CI: Build and push image to ACR
 - task: AzureCLI@2
   displayName: 'Build and push Docker image to ACR'
   inputs:
@@ -41,3 +42,43 @@ steps:
       az acr repository show \
         --name srikanthdevpsacr2026 \
         --image "$(imageName):${IMAGE_TAG}"
+
+# CD: Deploy image to Azure Ubuntu VM
+- task: SSH@0
+  displayName: 'Deploy application to Azure VM'
+  inputs:
+    sshEndpoint: 'sc-azure-vm-ssh'
+    runOptions: 'commands'
+    commands: |
+      set -e
+
+      echo "Authenticating VM with Azure..."
+      az login --identity --output none
+
+      echo "Logging in to ACR..."
+      az acr login --name srikanthdevpsacr2026
+
+      IMAGE="srikanthdevpsacr2026.azurecr.io/azure-devops-flask:$(Build.BuildId)"
+
+      echo "Pulling latest image..."
+      docker pull "$IMAGE"
+
+      echo "Stopping previous container if running..."
+      docker stop azure-devops-flask-container || true
+
+      echo "Removing previous container..."
+      docker rm azure-devops-flask-container || true
+
+      echo "Starting new application container..."
+      docker run -d \
+        --name azure-devops-flask-container \
+        -p 5000:5000 \
+        --restart unless-stopped \
+        "$IMAGE"
+
+      echo "Verifying application..."
+      sleep 5
+      curl -fsS http://localhost:5000
+
+      echo "Deployment completed successfully!"
+    readyTimeout: '20000'
