@@ -7,7 +7,7 @@ pool:
 
 variables:
   imageName: 'azure-devops-flask'
-  registryName: 'srikanthdevopsacr2026.azurecr.io'
+  registryName: 'srikanthdevpsacr2026.azurecr.io'
 
 steps:
 - checkout: self
@@ -32,12 +32,12 @@ steps:
       docker build -t "$FULL_IMAGE" .
 
       echo "Logging in to Azure Container Registry..."
-      az acr login --name srikanthdevopsacr2026
+      az acr login --name srikanthdevpsacr2026
 
       echo "Pushing Docker image..."
       docker push "$FULL_IMAGE"
 
       echo "Verifying pushed image..."
       az acr repository show \
-        --name srikanthdevopsacr2026 \
+        --name srikanthdevpsacr2026 \
         --image "$(imageName):${IMAGE_TAG}"
