@@ -61,11 +61,14 @@ steps:
       echo "Pulling latest image..."
       docker pull srikanthdevpsacr2026.azurecr.io/azure-devops-flask:$(Build.BuildId)
 
-      echo "Stopping previous container if running..."
-      docker stop azure-devops-flask-container || true
-
-      echo "Removing previous container..."
-      docker rm azure-devops-flask-container || true
+      echo "Checking existing container..."
+      if docker ps -a --format '{{.Names}}' | grep -q '^azure-devops-flask-container$'; then
+          echo "Existing container found. Stopping it..."
+          docker stop azure-devops-flask-container
+          docker rm azure-devops-flask-container
+      else
+          echo "No existing container found. First deployment..."
+      fi
 
       echo "Starting new application container..."
       docker run -d --name azure-devops-flask-container -p 5000:5000 --restart unless-stopped srikanthdevpsacr2026.azurecr.io/azure-devops-flask:$(Build.BuildId)
