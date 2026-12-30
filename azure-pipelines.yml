@@ -10,15 +10,17 @@ variables:
   registryName: 'srikanthdevpsacr2026.azurecr.io'
 
 steps:
+# Step 1: Checkout source code
 - checkout: self
   displayName: 'Checkout source code'
 
+# Step 2: Verify project files
 - script: |
     echo "Checking project files..."
     ls -la
   displayName: 'List project files'
 
-# CI: Build and push Docker image to ACR
+# Step 3: CI - Build and push Docker image to ACR
 - task: AzureCLI@2
   displayName: 'Build and push Docker image to ACR'
   inputs:
@@ -43,38 +45,35 @@ steps:
         --name srikanthdevpsacr2026 \
         --image "$(imageName):${IMAGE_TAG}"
 
-# CD: Deploy image to Azure Ubuntu VM
+# Step 4: CD - Deploy application to Azure Ubuntu VM
 - task: SSH@0
   displayName: 'Deploy application to Azure VM'
   inputs:
     sshEndpoint: 'sc-azure-vm-ssh'
     runOptions: 'commands'
     commands: |
-      set -e
-
       echo "Authenticating VM with Azure..."
       az login --identity --output none
 
       echo "Logging in to ACR..."
       az acr login --name srikanthdevpsacr2026
 
-      echo "Pulling latest image..."
+      echo "Pulling latest Docker image..."
       docker pull srikanthdevpsacr2026.azurecr.io/azure-devops-flask:$(Build.BuildId)
 
-      echo "Checking existing container..."
-      if docker ps -a --format '{{.Names}}' | grep -q '^azure-devops-flask-container$'; then
-          echo "Existing container found. Stopping it..."
-          docker stop azure-devops-flask-container
-          docker rm azure-devops-flask-container
-      else
-          echo "No existing container found. First deployment..."
-      fi
+      echo "Stopping previous container..."
+      docker stop azure-devops-flask-container || true
+
+      echo "Removing previous container..."
+      docker rm azure-devops-flask-container || true
 
       echo "Starting new application container..."
       docker run -d --name azure-devops-flask-container -p 5000:5000 --restart unless-stopped srikanthdevpsacr2026.azurecr.io/azure-devops-flask:$(Build.BuildId)
 
-      echo "Verifying application..."
+      echo "Waiting for application to start..."
       sleep 5
+
+      echo "Verifying application..."
       curl -fsS http://localhost:5000
 
       echo "Deployment completed successfully!"
